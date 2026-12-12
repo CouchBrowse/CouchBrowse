@@ -14,6 +14,7 @@ using Windows.UI.Core;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Automation;
+using Windows.UI.Xaml.Automation.Peers;
 using Windows.Foundation;
 using WebView2 = Microsoft.UI.Xaml.Controls.WebView2;
 
@@ -38,7 +39,7 @@ namespace CouchBrowse.Probe
         readonly Button exit = MakeButton("Exit fullscreen (B)");
         readonly Button notice = MakeButton("Privacy and source");
         readonly Button closeNotice = MakeButton("Close notice (B)");
-        StackPanel notices;
+        ScrollViewer notices;
         Grid layout;
         Gamepad pad;
         string runtime = "unknown";
@@ -136,16 +137,18 @@ namespace CouchBrowse.Probe
             actions.Children.Add(Row(play, expand, child, popups));
             actions.Children.Add(Row(detour, frames, sample, end));
 
-            notices = new StackPanel { Spacing = 14, Padding = new Thickness(48, 24, 48, 24) };
-            notices.Background = layout.Background;
-            notices.Children.Add(new TextBlock { Text = "Privacy and open source", FontSize = 30 });
-            notices.Children.Add(new TextBlock
+            var noticeContents = new StackPanel { Spacing = 14, Padding = new Thickness(48, 24, 48, 24) };
+            noticeContents.Background = layout.Background;
+            noticeContents.Children.Add(new TextBlock { Text = "Privacy and open source", FontSize = 30 });
+            noticeContents.Children.Add(new TextBlock
             {
                 FontSize = 21, TextWrapping = TextWrapping.Wrap,
                 Text = "CouchBrowse uses packaged pages and video. It has no advertisements, tracking, analytics, developer diagnostics uploads or app account. Test results stay on this screen. Microsoft operates Xbox, the Store and WebView2. WebView2 collects required diagnostics. This software includes Microsoft Defender SmartScreen, which collects and sends user information to Microsoft for safety checks. Microsoft may process platform diagnostics and crash information. See privacy.microsoft.com/privacystatement.\n\n" +
                 "CouchBrowse source is available under GNU AGPL v3. Read LICENSE.txt in the package or visit github.com/CouchBrowse/CouchBrowse for source and build instructions. Microsoft dependencies have separate terms."
             });
-            notices.Children.Add(closeNotice);
+            noticeContents.Children.Add(closeNotice);
+            notices = new ScrollViewer { Content = noticeContents, Background = layout.Background,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             Grid.SetRowSpan(notices, 2);
             layout.Children.Add(notices);
             notices.Visibility = Visibility.Collapsed;

@@ -5,7 +5,7 @@
   <mp:PhoneIdentity PhoneProductId="a34ec77d-750b-4459-bbb9-442fa1d0c12e" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>CouchBrowse Playback Test</DisplayName>
-    <PublisherDisplayName>WiZ3RD Libre</PublisherDisplayName>
+    <PublisherDisplayName>CouchBrowse development</PublisherDisplayName>
     <Logo>Assets\Store.png</Logo>
   </Properties>
   <Dependencies>
