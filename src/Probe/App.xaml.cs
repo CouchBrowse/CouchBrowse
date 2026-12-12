@@ -19,26 +19,44 @@ namespace CouchBrowse.Probe
 {
     sealed partial class App : Application
     {
-        const string Root = "https://stream.example/";
-        const string Home = Root + "index.html";
-        const string Child = Root + "child.html";
-        readonly Tabs tabs = new Tabs(2);
-        readonly Controller input = new Controller();
+        readonly ProbeSession session = new ProbeSession();
+        Tabs tabs => session.Tabs;
         readonly Stopwatch clock = Stopwatch.StartNew();
         readonly Dictionary<int, WebView2> views = new Dictionary<int, WebView2>();
         readonly DispatcherTimer timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(20) };
         readonly Grid panel = new Grid();
         readonly TextBlock report = new TextBlock { FontSize = 18, TextWrapping = TextWrapping.Wrap };
         Gamepad pad;
-        string runtime;
+        readonly Button start = new Button { Content = "Start local tests", HorizontalAlignment = HorizontalAlignment.Center };
+        string runtime = "unknown";
+        string stage;
+        bool suspended, windowActive;
+        bool Active => windowActive && !suspended;
         int blocked, filtered, downloads, fullscreenChanges, shortcuts;
-        bool opening, cancelOpening, active;
 
         public App()
         {
             InitializeComponent();
             timer.Tick += Poll;
-            Suspending += (s, e) => input.Reset();
+            Suspending += (s, e) => { suspended = true; UpdateActivation(); };
+            Resuming += (s, e) => { suspended = false; UpdateActivation(); };
+        }
+
+        void UpdateActivation()
+        {
+            session.Activate(Active);
+            if (!Active) timer.Stop();
+            else if (views.ContainsKey(Tabs.Stream)) timer.Start();
+        }
+
+        void CheckMemory()
+        {
+            var level = MemoryManager.AppMemoryUsageLevel;
+            if (session.SetPressure(level == AppMemoryUsageLevel.High || level == AppMemoryUsageLevel.OverLimit))
+            {
+                Show();
+                Status("Secondary closed for memory pressure");
+            }
         }
 
         protected override void OnLaunched(LaunchActivatedEventArgs args)
@@ -54,19 +72,17 @@ namespace CouchBrowse.Probe
             window.Content = layout;
             window.Activated += (s, e) =>
             {
-                input.Reset();
-                active = e.WindowActivationState != CoreWindowActivationState.Deactivated;
-                if (!active)
-                {
-                    cancelOpening = true;
-                    timer.Stop();
-                }
-                else if (views.ContainsKey(Tabs.Stream)) timer.Start();
+                windowActive = e.WindowActivationState != CoreWindowActivationState.Deactivated;
+                UpdateActivation();
+            };
+            var dispatcher = panel.Dispatcher;
+            MemoryManager.AppMemoryUsageIncreased += (s, e) =>
+            {
+                var queued = dispatcher.RunAsync(CoreDispatcherPriority.High, CheckMemory);
             };
             report.Text = "This probe uses Microsoft Edge WebView2, which collects required diagnostic data. " +
                 "Microsoft Defender SmartScreen collects and sends user information to Microsoft. " +
                 "See privacy.microsoft.com/privacystatement and the SmartScreen section in User data and privacy in Microsoft Edge.";
-            var start = new Button { Content = "Start local tests", HorizontalAlignment = HorizontalAlignment.Center };
             start.Click += (s, e) =>
             {
                 start.IsEnabled = false;
@@ -85,12 +101,27 @@ namespace CouchBrowse.Probe
             {
                 var view = await CreateView(true);
                 views.Add(Tabs.Stream, view);
-                tabs.Protect(new Uri(Home));
-                view.CoreWebView2.Navigate(Home);
+                stage = "initial navigation";
+                view.CoreWebView2.Navigate(ProbeSession.Home);
                 Show();
-                if (active) timer.Start();
+                if (Active) timer.Start();
             }
-            catch (Exception ex) { Status($"Initialization failed 0x{ex.HResult:X8}"); }
+            catch (Exception ex)
+            {
+                timer.Stop();
+                if (views.TryGetValue(Tabs.Stream, out var failed))
+                {
+                    views.Remove(Tabs.Stream);
+                    panel.Children.Remove(failed);
+                    failed.Close();
+                }
+                report.Visibility = Visibility.Visible;
+                Status($"Initialization failed at {stage} 0x{ex.HResult:X8}");
+                start.Content = "Retry local tests";
+                start.IsEnabled = true;
+                panel.Children.Add(start);
+                start.Focus(FocusState.Programmatic);
+            }
         }
 
         void Status(string label)
@@ -101,13 +132,18 @@ namespace CouchBrowse.Probe
 
         async Task<WebView2> CreateView(bool stream)
         {
+            stage = "control creation";
             var view = new WebView2();
             panel.Children.Add(view);
             try
             {
+                stage = "runtime startup";
                 await view.EnsureCoreWebView2Async();
                 var web = view.CoreWebView2;
+                stage = "runtime version";
                 runtime = web.Environment.BrowserVersionString;
+                if (string.IsNullOrWhiteSpace(runtime)) throw new InvalidOperationException();
+                stage = "security settings";
                 var settings = web.Settings;
                 settings.AreHostObjectsAllowed = false;
                 settings.IsWebMessageEnabled = false;
@@ -118,6 +154,14 @@ namespace CouchBrowse.Probe
                 settings.IsGeneralAutofillEnabled = false;
                 web.PermissionRequested += (s, e) => e.State = CoreWebView2PermissionState.Deny;
                 web.LaunchingExternalUriScheme += (s, e) => e.Cancel = true;
+                stage = "download guards";
+                web.SaveAsUIShowing += (s, e) =>
+                {
+                    e.Cancel = true;
+                    e.SuppressDefaultDialog = true;
+                    downloads++;
+                    Status("Save As cancelled");
+                };
                 web.DownloadStarting += (s, e) =>
                 {
                     e.Cancel = true;
@@ -125,25 +169,41 @@ namespace CouchBrowse.Probe
                     downloads++;
                     Status("Download cancelled");
                 };
+                stage = "navigation guards";
+                web.FrameNavigationStarting += (s, e) =>
+                {
+                    if (stream && ProbeSession.AllowFrame(e.Uri)) return;
+                    e.Cancel = true;
+                    blocked++;
+                    Status("Frame cancelled");
+                };
                 web.NavigationStarting += (s, e) =>
                 {
-                    if (stream ? e.Uri == Home || e.Uri == Root + "detour.html" : e.Uri == Child) return;
+                    if (ProbeSession.AllowNavigation(stream, e.Uri))
+                    {
+                        if (stream) session.Starting(e.Uri, e.NavigationId);
+                        return;
+                    }
                     e.Cancel = true;
                     blocked++;
                     Status("Navigation cancelled");
                 };
+                web.SourceChanged += (s, e) =>
+                {
+                    if (stream && Uri.TryCreate(s.Source, UriKind.Absolute, out var address))
+                        tabs.Committed(Tabs.Stream, address);
+                };
                 web.NavigationCompleted += (s, e) =>
                 {
-                    if (stream && e.IsSuccess) tabs.Committed(Tabs.Stream, new Uri(s.Source));
+                    if (stream) session.Completed(e.NavigationId);
                     Status(e.IsSuccess ? "Loaded" : e.WebErrorStatus.ToString());
                 };
                 web.NewWindowRequested += (s, e) =>
                 {
                     e.Handled = true;
-                    if (stream && e.Uri == Child && e.IsUserInitiated && !opening && tabs.Count == 1)
+                    if (stream && tabs.Count == 1) CheckMemory();
+                    if (stream && session.BeginChild(s.Source, e.Uri, e.IsUserInitiated))
                     {
-                        opening = true;
-                        cancelOpening = false;
                         var queued = panel.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, OpenChild);
                     }
                     else { blocked++; Status("Popup cancelled"); }
@@ -155,6 +215,7 @@ namespace CouchBrowse.Probe
                     Status("Fullscreen changed");
                 };
                 web.ProcessFailed += (s, e) => Status("Web process failure");
+                stage = "request filter";
                 web.AddWebResourceRequestedFilter("https://filter.invalid/*", CoreWebView2WebResourceContext.All,
                     CoreWebView2WebResourceRequestSourceKinds.All);
                 web.WebResourceRequested += (s, e) =>
@@ -164,6 +225,7 @@ namespace CouchBrowse.Probe
                     filtered++;
                     Status("Synthetic request blocked");
                 };
+                stage = "fixture mapping";
                 var path = Path.Combine(Package.Current.InstalledLocation.Path, "fixtures");
                 foreach (string host in new[] { "stream.example", "frame.example" })
                     web.SetVirtualHostNameToFolderMapping(host, path, CoreWebView2HostResourceAccessKind.DenyCors);
@@ -181,21 +243,31 @@ namespace CouchBrowse.Probe
         {
             try
             {
-                if (cancelOpening) return;
+                CheckMemory();
+                if (!session.CanAllocate) return;
                 var child = await CreateView(false);
-                // A return command may have arrived while the second runtime was starting.
-                if (cancelOpening || views[Tabs.Stream].CoreWebView2.Source != Home)
+                int? allocated = null;
+                try
                 {
-                    panel.Children.Remove(child);
-                    child.Close();
-                    Show();
-                    return;
+                    CheckMemory();
+                    allocated = session.AttachChild(views[Tabs.Stream].CoreWebView2.Source);
+                    if (!allocated.HasValue) return;
                 }
-                int id = tabs.Open(Tabs.Stream, false).Value;
+                finally
+                {
+                    if (!allocated.HasValue)
+                    {
+                        panel.Children.Remove(child);
+                        child.Close();
+                        Show();
+                    }
+                }
+                int id = allocated.Value;
                 views.Add(id, child);
                 try
                 {
-                    child.CoreWebView2.Navigate(Child);
+                    stage = "child navigation";
+                    child.CoreWebView2.Navigate(ProbeSession.Child);
                     Show();
                 }
                 catch
@@ -205,8 +277,8 @@ namespace CouchBrowse.Probe
                     throw;
                 }
             }
-            catch (Exception ex) { Status($"Child failed 0x{ex.HResult:X8}"); }
-            finally { opening = false; }
+            catch (Exception ex) { Status($"Child failed at {stage} 0x{ex.HResult:X8}"); }
+            finally { session.EndChildRequest(); }
         }
 
         void LayoutFullscreen()
@@ -237,15 +309,15 @@ namespace CouchBrowse.Probe
             try
             {
                 var current = Gamepad.Gamepads.FirstOrDefault();
-                if (current != pad) { pad = current; input.Reset(); }
-                if (pad == null) return;
+                if (current != pad) { pad = current; session.ResetInput(); }
+                if (pad == null || !Active) return;
                 var raw = pad.GetCurrentReading().Buttons;
                 Buttons down = Buttons.None;
                 if ((raw & GamepadButtons.Y) != 0) down |= Buttons.Y;
                 if ((raw & GamepadButtons.X) != 0) down |= Buttons.X;
                 if ((raw & GamepadButtons.LeftShoulder) != 0) down |= Buttons.LB;
                 if ((raw & GamepadButtons.RightShoulder) != 0) down |= Buttons.RB;
-                var command = input.Read(down, clock.ElapsedMilliseconds, tabs.Active);
+                var command = session.Read(down, clock.ElapsedMilliseconds);
                 if (command == Command.None) return;
                 shortcuts++;
                 Status(command.ToString());
@@ -253,8 +325,7 @@ namespace CouchBrowse.Probe
                 {
                     case Command.Return:
                     case Command.ReturnAll:
-                        cancelOpening = true;
-                        var restore = tabs.Return(command == Command.ReturnAll);
+                        var restore = session.Recover(command == Command.ReturnAll);
                         Show();
                         if (restore != null) views[Tabs.Stream].CoreWebView2.Navigate(restore.AbsoluteUri);
                         break;
@@ -265,12 +336,12 @@ namespace CouchBrowse.Probe
                         break;
                     case Command.TogglePlayback:
                         var web = views[tabs.Active].CoreWebView2;
-                        if (web.Source == Home)
+                        if (web.Source == ProbeSession.Home)
                             await web.ExecuteScriptAsync("document.getElementById('toggle')?.click()");
                         break;
                 }
             }
-            catch (Exception ex) { input.Reset(); Status($"Input failed 0x{ex.HResult:X8}"); }
+            catch (Exception ex) { session.ResetInput(); Status($"Input failed 0x{ex.HResult:X8}"); }
         }
     }
 }

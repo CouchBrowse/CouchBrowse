@@ -14,5 +14,16 @@ try {
         if (!$zip.GetEntry($entry)) { $zip.Entries.FullName | Write-Host; throw "Missing $entry" }
     }
     if ($zip.GetEntry('AppxSignature.p7x')) { throw 'Unexpected signature' }
+    # Identify bundled code separately from Store-resolved frameworks for license review.
+    $reader = [IO.StreamReader]::new($zip.GetEntry('AppxManifest.xml').Open())
+    try { [xml] $manifest = $reader.ReadToEnd() } finally { $reader.Dispose() }
+    if ($manifest.Package.Identity.ProcessorArchitecture -ne 'x64') { throw 'Expected x64' }
+    if ($manifest.SelectNodes("//*[local-name()='Capabilities']/*").Count) { throw 'Unexpected capability' }
+    foreach ($framework in $manifest.Package.Dependencies.PackageDependency) {
+        Write-Host "Framework $($framework.Name) >= $($framework.MinVersion)"
+    }
+    foreach ($binary in $zip.Entries.FullName | Where-Object { $_ -match '\.(dll|exe|winmd)$' }) {
+        Write-Host "Bundled $binary"
+    }
     Write-Host "Verified unsigned x64 probe at $($package.FullName)"
 } finally { $zip.Dispose() }

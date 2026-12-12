@@ -16,6 +16,14 @@ static class Program
         passed++;
     }
 
+    static ProbeSession Ready()
+    {
+        var session = new ProbeSession();
+        session.Activate(true);
+        session.Read(0, 0);
+        return session;
+    }
+
     static void Main()
     {
         var home = new Uri("https://stream.example/watch");
@@ -135,6 +143,88 @@ static class Program
             {
                 c.Read(0, 0, 1);
                 Check(c.Read(b, 1, 1) != Command.None && c.Read(b, 2, 1) == Command.None);
+            }
+        });
+        Test("delayed release sample cannot turn a tap into a purge", () =>
+        {
+            var c = new Controller();
+            c.Read(0, 0, 2);
+            c.Read(Buttons.Y, 10, 2);
+            Check(c.Read(0, 900, 2) == Command.Return);
+        });
+        Test("Y down cancels slow child before release and blocks new requests until up", () =>
+        {
+            var s = Ready();
+            Check(s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            Check(s.Read(Buttons.Y, 1) == Command.None);
+            Check(!s.AttachChild(ProbeSession.Home).HasValue);
+            s.EndChildRequest();
+            Check(!s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            Check(s.Read(0, 100) == Command.Return && s.Recover(false) == null);
+            Check(s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+        });
+        Test("suspended allocations cannot revive on activation or held input", () =>
+        {
+            var s = Ready();
+            Check(s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            s.Activate(false);
+            Check(s.Read(Buttons.Y, 10) == Command.None);
+            s.Activate(true);
+            Check(!s.CanAllocate && !s.AttachChild(ProbeSession.Home).HasValue);
+            Check(s.Read(Buttons.Y, 900) == Command.None && s.Read(0, 920) == Command.None);
+        });
+        Test("single tap takes live child back without a reload", () =>
+        {
+            var s = Ready();
+            Check(s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            Check(!s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            Check(s.AttachChild(ProbeSession.Home).HasValue);
+            s.EndChildRequest();
+            s.Read(Buttons.Y | Buttons.RB, 10);
+            Check(s.Read(0, 20) == Command.Return);
+            Check(s.Recover(false) == null && s.Tabs.Count == 1 && s.Tabs.Active == Tabs.Stream);
+        });
+        Test("pressure rejects and invalidates allocations, then reclaims a background child", () =>
+        {
+            var s = Ready();
+            Check(s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            Check(!s.SetPressure(true) && !s.CanAllocate);
+            s.EndChildRequest();
+            Check(!s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            s.SetPressure(false);
+            Check(s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            Check(s.AttachChild(ProbeSession.Home).HasValue);
+            s.EndChildRequest();
+            s.Tabs.Cycle(false);
+            Check(s.SetPressure(true) && s.Tabs.Count == 1 && s.Tabs.Active == Tabs.Stream);
+            Check(!s.SetPressure(true) && s.Recover(true) == null);
+        });
+        Test("in-flight detour recovery ignores stale completions", () =>
+        {
+            var s = Ready();
+            s.Starting(ProbeSession.Detour, 2);
+            s.Completed(1);
+            Check(s.Recover(false).AbsoluteUri == ProbeSession.Home);
+            s.Starting(ProbeSession.Home, 3);
+            s.Completed(2);
+            Check(s.Recover(false) == null);
+            s.Starting(ProbeSession.Detour, 4);
+            s.Tabs.Committed(Tabs.Stream, new Uri(ProbeSession.Detour));
+            s.Completed(4);
+            Check(s.Recover(true).AbsoluteUri == ProbeSession.Home);
+        });
+        Test("only the two embedded fixtures and approved top-level paths are allowed", () =>
+        {
+            var s = Ready();
+            Check(ProbeSession.AllowFrame(ProbeSession.Frame) && ProbeSession.AllowFrame(ProbeSession.Root + "player.html"));
+            Check(ProbeSession.AllowNavigation(true, ProbeSession.Home) && ProbeSession.AllowNavigation(false, ProbeSession.Child));
+            Check(!ProbeSession.AllowNavigation(false, ProbeSession.Home) && !ProbeSession.AllowNavigation(true, ProbeSession.Child));
+            Check(!s.BeginChild(ProbeSession.Home, ProbeSession.Child, false));
+            foreach (string uri in new[] { "file:///test", "blob:https://stream.example/1", "data:text/plain,test",
+                "https://stream.example.invalid/index.html", ProbeSession.Home + "?test", ProbeSession.Root + "popup.html" })
+            {
+                Check(!ProbeSession.AllowFrame(uri) && !ProbeSession.AllowNavigation(true, uri));
+                Check(!ProbeSession.AllowNavigation(false, uri) && !s.BeginChild(ProbeSession.Home, uri, true));
             }
         });
         Test("10000 seeded operations retain bounded, reachable root", () =>

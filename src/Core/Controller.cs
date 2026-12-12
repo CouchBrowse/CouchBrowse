@@ -46,7 +46,8 @@ namespace CouchBrowse.Core
             if (target.HasValue)
             {
                 if (target != active || now < started) target = null;
-                else if (now - started >= HoldMs)
+                // Require positive evidence of a hold. A late release sample can follow a UI stall.
+                else if ((down & Buttons.Y) != 0 && now - started >= HoldMs)
                 {
                     target = null;
                     return Command.ReturnAll;
