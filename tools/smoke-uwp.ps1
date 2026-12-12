@@ -71,7 +71,9 @@ try {
     $null = Wait-Element 'Secondary open. Tap Y to return to the same player.'
     Invoke-Button 'End test'
     $null = Wait-Element 'Session ended'
-    Write-Host 'UWP runtime verified: local page, advancing media, fullscreen controls, secondary and end session'
 } finally {
     Stop-Process -Id $appProcess -ErrorAction SilentlyContinue
 }
+# Emit completion only after all assertions and process cleanup have run.
+Write-Output 'UWP runtime verified: local page, advancing media, fullscreen controls, secondary and end session'
+exit 0
