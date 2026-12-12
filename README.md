@@ -2,9 +2,9 @@
 
 A proposed free, open-source Xbox browser for watching web video with a controller. The first question is whether **Y can get a viewer back to a live player** even when a page opens several windows or changes its own address.
 
-**Phase 0.1 · Review checkpoint.** Limited private-candidate development is technically feasible with further authorization. Submission and distribution remain blocked. This probe uses packaged pages only. No Xbox runtime or certification result is available.
+**Phase 0.2 · Review checkpoint.** The package plays a locally generated silent clip and exercises controller navigation, fullscreen and recovery. X plays or pauses, Y returns, held Y clears the secondary, LB/RB switch views, A selects and B backs out. The privacy notice, player and diagnostics are accessible through native controls. Private Store submission is on hold.
 
-Start with the [Phase 0.1 decision](docs/phase-01.md), [Series X checklist](docs/series-x.md), [privacy proposal](docs/privacy-proposal.md), [license review](docs/licensing.md) and [draft support inquiry](docs/support-inquiry.md). The [Phase 0 record](docs/phase-0.md) and [fixture protocol](docs/retail.md) preserve the original findings.
+[Phase 0.2 decision and Series X procedure](docs/phase-02.md) · [Draft Store listing and packaging configuration](store/README.md) · [Privacy notice](docs/privacy-proposal.md) · [License review](docs/licensing.md) · [Microsoft inquiry](docs/support-inquiry.md)
 
 ## Run the checks
 
@@ -23,7 +23,7 @@ These exercise the same C# state machine compiled into the probe and check its m
 ./build.ps1
 ```
 
-The script restores exact direct package versions and verifies a fresh unsigned MSIX under `src/Probe/AppPackages/`. It checks x64, capabilities, the executable, WebView2 wrapper, manifest, fixture and media payload, and logs framework and binary names. Runner images and transitive packages may change. This is a repeatable procedure, without a byte-for-byte reproducibility claim. CI retains no binary. The identity is local. The package is unsuitable for Store submission or retail installation.
+The script restores exact direct package versions and verifies a fresh unsigned MSIX under `src/Probe/AppPackages/`. It checks x64, capabilities, the executable, WebView2 wrapper, manifest, fixture and media payload, and logs framework and binary names. Runner images and transitive packages may change. This is a repeatable procedure, without a byte-for-byte reproducibility claim. CI retains no binary. The local package identity supports Windows validation only. Store association and verified publisher values are documented separately. Run `./tools/validate-windows.ps1 -RunWack` from an elevated Windows PowerShell session to attempt installed-app smoke and WACK. Use `./build.ps1 -DevelopmentHarness` to restore the deliberate download and synthetic interception controls for development checks. Rebuild the default candidate before running the smoke test.
 
 ## Repository map
 
@@ -31,11 +31,13 @@ The script restores exact direct package versions and verifies a fresh unsigned 
 | --- | --- |
 | [src/Core](src/Core) | Portable tab graph, recovery checkpoint and button transitions |
 | [src/Probe](src/Probe) | C# UWP host, WinUI 2 WebView2, controller polling, manifest and tile assets |
-| [fixtures](fixtures) | Generated muted H.264 pattern, top-level and embedded players, pop-ups, redirects, request and download tests |
+| [fixtures](fixtures) | Generated muted H.264 pattern and development-only negative fixtures |
+| [src/Probe/Playback](src/Probe/Playback) | Candidate pages and local playback script |
+| [store](store) | Private listing draft, certification notes and identity checklist |
 | [tests](tests) | Behavioral suite and packaging checks |
 | [docs](docs) | Evidence, limitations, design, licensing and console protocol |
 
-The HTML alone can be explored with `python3 -m http.server 4671 --bind 127.0.0.1 --directory fixtures` and `http://127.0.0.1:4671/`. One frame uses localhost as a distinct origin. Desktop browsers apply their own pop-up rules. The request and download buttons test host intervention only inside the probe. In a regular browser the latter can save a small text file.
+The development harness HTML can be explored with `python3 -m http.server 4671 --bind 127.0.0.1 --directory fixtures` and `http://127.0.0.1:4671/`. One frame uses localhost as a distinct origin. Desktop browsers apply their own pop-up rules. The request and download buttons test host intervention only inside the probe. In a regular browser the latter can save a small text file.
 
 ## Privacy and licensing
 

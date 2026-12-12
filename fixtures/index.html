@@ -37,7 +37,18 @@ bind('toggle', () => clip.paused ? clip.play() : clip.pause());
 bind('full', () => clip.requestFullscreen());
 function pop() { window.open('popup.html', '_blank', 'noopener'); }
 bind('popup', pop);
-bind('burst', () => { for (let i = 0; i < 3; i++) pop(); });
+function burst() { for (let i = 0; i < 3; i++) pop(); }
+bind('burst', burst);
+window.couchBrowse = {
+  sample: () => clip.currentTime,
+  popups: burst,
+  frames() {
+    const frames = document.querySelectorAll('iframe');
+    const hide = !frames[0].hidden;
+    frames.forEach(frame => frame.hidden = hide);
+    return hide ? 'Main video' : 'Embedded players';
+  }
+};
 bind('redirect', () => location.replace('popup.html'));
 bind('lost', () => location.replace('detour.html'));
 bind('filter', async () => {

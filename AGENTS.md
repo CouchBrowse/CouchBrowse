@@ -1,6 +1,6 @@
 # Working on CouchBrowse
 
-- Stop at the Phase 0.1 review. The proposed diagnostics exception is pending approval. Keep the review in draft. Merging, releases, Store submissions, purchases and visibility changes require separate authorization.
+- Stop at the Phase 0.2 review. The maintainer approved disclosed, unavoidable Microsoft platform and WebView2 processing. Keep optional processing to the supported minimum. Keep the review in draft. Merging, releases, Store submissions, purchases and visibility changes require separate authorization.
 - Preserve the Retail Mode and public Microsoft Store goal. Never use desktop success as Xbox evidence. Record the console, OS, installed package and runtime version for every hardware claim.
 - Keep src/Core portable and deterministic. Run both README checks after changes. Use the Windows workflow for UWP changes. Keep fixtures synthetic and self-contained.
 - Preserve the stream ID, return to the nearest live opener, and test stale callbacks, rapid pop-ups and focus changes. Keep Y independent of ad classification.
