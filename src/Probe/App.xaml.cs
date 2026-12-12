@@ -32,6 +32,7 @@ namespace CouchBrowse.Probe
         string stage;
         bool suspended, windowActive;
         bool Active => windowActive && !suspended;
+        Command lastShortcut;
         int blocked, filtered, downloads, fullscreenChanges, shortcuts;
 
         public App()
@@ -127,7 +128,7 @@ namespace CouchBrowse.Probe
         void Status(string label)
         {
             report.Text = $"WebView2 {runtime} | {MemoryManager.AppMemoryUsage >> 20}/{MemoryManager.AppMemoryUsageLimit >> 20} MiB | " +
-                $"Tab {tabs.Active} | Blocked {blocked} | Filters {filtered} | Downloads stopped {downloads} | Fullscreen events {fullscreenChanges} | Shortcuts {shortcuts} | {label}";
+                $"Tab {tabs.Active} | Blocked {blocked} | Filters {filtered} | Downloads stopped {downloads} | Fullscreen events {fullscreenChanges} | Shortcuts {shortcuts} ({lastShortcut}) | {label}";
         }
 
         async Task<WebView2> CreateView(bool stream)
@@ -319,6 +320,7 @@ namespace CouchBrowse.Probe
                 if ((raw & GamepadButtons.RightShoulder) != 0) down |= Buttons.RB;
                 var command = session.Read(down, clock.ElapsedMilliseconds);
                 if (command == Command.None) return;
+                lastShortcut = command;
                 shortcuts++;
                 Status(command.ToString());
                 switch (command)

@@ -29,6 +29,7 @@ namespace CouchBrowse.Core
 
         public void Activate(bool value)
         {
+            if (active == value) return;
             active = value;
             if (!value) cancelled = true;
             ResetInput();

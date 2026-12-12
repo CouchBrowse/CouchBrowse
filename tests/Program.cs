@@ -145,6 +145,17 @@ static class Program
                 Check(c.Read(b, 1, 1) != Command.None && c.Read(b, 2, 1) == Command.None);
             }
         });
+        Test("a second active notification cannot swallow Y while focus stays in the app", () =>
+        {
+            var s = Ready();
+            Check(s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            Check(s.AttachChild(ProbeSession.Home).HasValue);
+            s.EndChildRequest();
+            s.Read(Buttons.Y, 20);
+            s.Activate(true);
+            Check(s.Read(0, 60) == Command.Return);
+            Check(s.Recover(false) == null && s.Tabs.Active == Tabs.Stream);
+        });
         Test("delayed release sample cannot turn a tap into a purge", () =>
         {
             var c = new Controller();

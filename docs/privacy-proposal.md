@@ -17,7 +17,8 @@ Approval would remove the categorical conflict with **required** Microsoft diagn
 
 ## Draft for the limited candidate
 
-> **CouchBrowse private controller and playback test**  
+> **CouchBrowse private controller and playback test**
+>
 > Publisher [verified legal name] · Effective [date] · Contact [support or privacy address]
 >
 > This test uses locally packaged video and pages. You do not need a CouchBrowse account. CouchBrowse has no ads, tracking or developer analytics. It uses your controller input to operate the test. It displays session counters, memory usage, runtime version and error codes locally. CouchBrowse does not upload those results to its developers.
