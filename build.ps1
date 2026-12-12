@@ -6,12 +6,12 @@ if (!$msbuild) { throw 'Install VS 2022 with UWP tools and SDK 22621' }
 $out = Join-Path $PSScriptRoot "src\Probe\AppPackages\$([guid]::NewGuid())"
 & $msbuild src\Probe\Probe.csproj /restore /t:Rebuild /p:Platform=x64 /p:Configuration=Release /p:AppxPackageSigningEnabled=false /p:GenerateAppxPackageOnBuild=true "/p:AppxPackageDir=$out\" /verbosity:minimal
 if ($LASTEXITCODE) { throw "MSBuild failed ($LASTEXITCODE)" }
-$package = Get-ChildItem $out -Recurse -Filter '*.appx' | Where-Object { $_.FullName -notmatch '\\Dependencies\\' } | Select-Object -First 1
-if (!$package) { throw 'No fresh AppX package found' }
+$package = Get-ChildItem $out -Recurse -Filter 'Probe_*_x64.msix' | Where-Object { $_.FullName -notmatch '\\Dependencies\\' } | Select-Object -First 1
+if (!$package) { throw 'No fresh MSIX package found' }
 $zip = [IO.Compression.ZipFile]::OpenRead($package.FullName)
 try {
     foreach ($entry in 'AppxManifest.xml','Probe.exe','fixtures/index.html','fixtures/pattern.mp4','Microsoft.Web.WebView2.Core.dll') {
-        if (!$zip.GetEntry($entry)) { throw "Missing $entry" }
+        if (!$zip.GetEntry($entry)) { $zip.Entries.FullName | Write-Host; throw "Missing $entry" }
     }
     if ($zip.GetEntry('AppxSignature.p7x')) { throw 'Unexpected signature' }
     Write-Host "Verified unsigned x64 probe at $($package.FullName)"

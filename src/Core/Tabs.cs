@@ -68,7 +68,9 @@ namespace CouchBrowse.Core
 
         public void Committed(int id, Uri address)
         {
-            if (id == Stream && checkpoint != null) displaced = checkpoint != address;
+            // Uri.Equals ignores the fragment, which may select an entirely different player.
+            if (id == Stream && checkpoint != null)
+                displaced = !string.Equals(checkpoint.AbsoluteUri, address?.AbsoluteUri, StringComparison.Ordinal);
         }
 
         // Host reconciles live views against Contains(), then focuses Active without reloading.

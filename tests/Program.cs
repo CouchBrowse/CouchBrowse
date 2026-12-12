@@ -88,6 +88,8 @@ static class Program
             Check(t.Return(false) == home);
             t.Committed(1, home);
             Check(t.Return(false) == null);
+            t.Committed(1, new Uri(home, "#detour"));
+            Check(t.Return(false) == home);
             t.Protect(other);
             t.Committed(1, home);
             Check(t.Return(true) == other);
