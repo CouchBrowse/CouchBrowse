@@ -238,6 +238,66 @@ static class Program
                 Check(!ProbeSession.AllowNavigation(false, uri) && !s.BeginChild(ProbeSession.Home, uri, true));
             }
         });
+        Test("initialization is single flight and retry follows failure", () =>
+        {
+            var run = new PlaybackRun();
+            int first = run.Start().Value;
+            Check(!run.CanStart && run.Start() == null);
+            Check(run.Finish(first, false) && run.State == PlaybackState.Failed);
+            int second = run.Start().Value;
+            Check(!run.Finish(first, true) && !run.Accepts(first));
+            Check(run.Finish(second, true) && run.State == PlaybackState.Ready && !run.CanStart);
+        });
+        Test("ended startup holds its resource slot until the old attempt drains", () =>
+        {
+            var run = new PlaybackRun();
+            int old = run.Start().Value;
+            run.Invalidate();
+            Check(!run.Accepts(old) && run.State == PlaybackState.Idle);
+            Check(!run.CanStart && run.Start() == null);
+            Check(!run.Finish(old, true) && run.CanStart);
+            int next = run.Start().Value;
+            Check(!run.Finish(old, true) && run.Accepts(next) && run.Finish(next, true));
+        });
+        Test("a fresh run starts with a fresh stream and unarmed input", () =>
+        {
+            var old = Ready();
+            Check(old.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            Check(old.AttachChild(ProbeSession.Home).HasValue);
+            old.Activate(false);
+            var next = new ProbeSession();
+            next.Activate(true);
+            Check(next.Tabs.Count == 1 && next.Tabs.Active == Tabs.Stream);
+            Check(next.Read(Buttons.Y, 900) == Command.None && next.Read(0, 1600) == Command.None);
+            Check(next.Recover(false) == null);
+        });
+        Test("B exits fullscreen before closing the live secondary", () =>
+        {
+            var session = Ready();
+            Check(session.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+            int child = session.AttachChild(ProbeSession.Home).Value;
+            session.EndChildRequest();
+            Check(session.Read(Buttons.B, 10) == Command.Back);
+            Check(PlaybackRun.Back(true, false, true) == BackAction.ExitFullscreen);
+            Check(session.Tabs.Active == child && session.Read(Buttons.B, 1000) == Command.None);
+            Check(PlaybackRun.Back(false, true, true) == BackAction.CloseNotice);
+            Check(PlaybackRun.Back(false, false, false) == BackAction.None);
+            Check(PlaybackRun.Back(false, false, true) == BackAction.ReturnToStream);
+            Check(session.Recover(false) == null && session.Tabs.Active == Tabs.Stream);
+        });
+        Test("rapid opens cannot exceed two views or retarget the protected stream", () =>
+        {
+            var s = Ready();
+            for (int i = 0; i < 100; i++)
+            {
+                Check(s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+                Check(!s.BeginChild(ProbeSession.Home, ProbeSession.Child, true));
+                Check(s.AttachChild(ProbeSession.Home).HasValue && s.Tabs.Count == 2);
+                Check(!s.AttachChild(ProbeSession.Home).HasValue);
+                s.EndChildRequest();
+                Check(s.Recover(false) == null && s.Tabs.Count == 1);
+            }
+        });
         Test("10000 seeded operations retain bounded, reachable root", () =>
         {
             var t = new Tabs(8);

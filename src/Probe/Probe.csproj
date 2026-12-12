@@ -27,6 +27,9 @@
     <DebugType>pdbonly</DebugType>
     <DefineConstants>TRACE;NETFX_CORE;WINDOWS_UWP</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(DevelopmentHarness)' == 'true'">
+    <DefineConstants>$(DefineConstants);DEVELOPMENT_HARNESS</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform" Version="[6.2.14]" />
     <PackageReference Include="Microsoft.UI.Xaml" Version="[2.8.7]" />
@@ -37,7 +40,10 @@
     <AppxManifest Include="Package.appxmanifest" />
     <Content Include="Properties\Default.rd.xml" />
     <Content Include="Assets\*.png" />
-    <Content Include="..\..\fixtures\*"><Link>fixtures\%(Filename)%(Extension)</Link></Content>
+    <Content Include="..\..\LICENSE"><Link>LICENSE.txt</Link></Content>
+    <Content Include="Playback\*" Condition="'$(DevelopmentHarness)' != 'true'"><Link>fixtures\%(Filename)%(Extension)</Link></Content>
+    <Content Include="..\..\fixtures\pattern.mp4" Condition="'$(DevelopmentHarness)' != 'true'"><Link>fixtures\pattern.mp4</Link></Content>
+    <Content Include="..\..\fixtures\*" Condition="'$(DevelopmentHarness)' == 'true'"><Link>fixtures\%(Filename)%(Extension)</Link></Content>
   </ItemGroup>
   <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
 </Project>

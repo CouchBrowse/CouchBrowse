@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; media-src 'self'; frame-src https://stream.example/player.html https://frame.example/player.html; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local playback</title>
+<link rel="stylesheet" href="screen.css">
+<main>
+  <video id="clip" src="pattern.mp4" loop muted playsinline preload="auto" aria-label="Silent moving test pattern"></video>
+  <section id="frames" hidden aria-label="Embedded playback">
+    <iframe title="Same-origin player" src="player.html"></iframe>
+    <iframe title="Cross-origin player" src="https://frame.example/player.html"></iframe>
+  </section>
+</main>
+<script src="playback.js"></script>
+</html>

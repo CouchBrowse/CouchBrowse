@@ -4,7 +4,7 @@
   <Identity Name="CouchBrowse.LocalProbe" Publisher="CN=CouchBrowseLocalProbe" Version="1.0.0.0" />
   <mp:PhoneIdentity PhoneProductId="a34ec77d-750b-4459-bbb9-442fa1d0c12e" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
-    <DisplayName>CouchBrowse Probe</DisplayName>
+    <DisplayName>CouchBrowse Playback Test</DisplayName>
     <PublisherDisplayName>WiZ3RD Libre</PublisherDisplayName>
     <Logo>Assets\Store.png</Logo>
   </Properties>
@@ -14,7 +14,7 @@
   <Resources><Resource Language="en-US" /></Resources>
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="CouchBrowse.Probe.App">
-      <uap:VisualElements DisplayName="CouchBrowse Probe" Description="Local WebView2 fixture probe"
+      <uap:VisualElements DisplayName="CouchBrowse Playback Test" Description="Local controller playback and recovery test"
           BackgroundColor="#112134" Square150x150Logo="Assets\Tile.png" Square44x44Logo="Assets\Small.png">
         <uap:SplashScreen Image="Assets\Splash.png" />
       </uap:VisualElements>

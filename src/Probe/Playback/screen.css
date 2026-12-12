@@ -1,0 +1,9 @@
+html, body, main { height: 100%; margin: 0; }
+body { background: #0b1522; color: #f4f7fb; font: 28px system-ui; }
+main { display: grid; place-items: center; }
+video { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+main > video, main > section { grid-area: 1/1; }
+section:not([hidden]) { width: 100%; height: 100%; display: grid; grid-template-columns: 1fr 1fr; background: #0b1522; }
+iframe { border: 0; width: 100%; height: 100%; }
+article { max-width: 24em; padding: 2em; }
+h1 { color: #83ebca; font-size: 1.7em; }

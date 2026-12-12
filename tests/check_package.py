@@ -25,3 +25,18 @@ for setting in ["AreHostObjectsAllowed", "IsWebMessageEnabled", "AreDefaultConte
     assert f"settings.{setting} = false;" in factory, setting
 assert "IsReputationCheckingRequired = false" not in host
 print("Static WebView2 download and settings checks passed")
+
+# The download-generating page stays in the opt-in harness. The candidate uses a second allowlisted payload.
+playback = root / "src/Probe/Playback"
+assert {p.name for p in playback.iterdir()} == {
+    "index.html", "player.html", "child.html", "detour.html", "screen.css", "playback.js"
+}
+for path in playback.iterdir():
+    data = path.read_text()
+    assert "createObjectURL" not in data and "download=" not in data
+    if path.suffix == ".html":
+        assert "default-src 'none'" in data
+project = (root / "src/Probe/Probe.csproj").read_text()
+assert "Condition=\"'$(DevelopmentHarness)' == 'true'\"><Link>fixtures" in project
+assert "createObjectURL" in (root / "fixtures/index.html").read_text()
+print("Candidate and development harness payloads checked")
