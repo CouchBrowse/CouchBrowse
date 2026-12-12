@@ -32,7 +32,7 @@ namespace CouchBrowse.Probe
         Gamepad pad;
         string runtime;
         int blocked, filtered, downloads, fullscreenChanges, shortcuts;
-        bool opening, active;
+        bool opening, cancelOpening, active;
 
         public App()
         {
@@ -56,7 +56,11 @@ namespace CouchBrowse.Probe
             {
                 input.Reset();
                 active = e.WindowActivationState != CoreWindowActivationState.Deactivated;
-                if (!active) timer.Stop();
+                if (!active)
+                {
+                    cancelOpening = true;
+                    timer.Stop();
+                }
                 else if (views.ContainsKey(Tabs.Stream)) timer.Start();
             };
             report.Text = "This probe uses Microsoft Edge WebView2, which collects required diagnostic data. " +
@@ -139,6 +143,7 @@ namespace CouchBrowse.Probe
                     if (stream && e.Uri == Child && e.IsUserInitiated && !opening && tabs.Count == 1)
                     {
                         opening = true;
+                        cancelOpening = false;
                         var queued = panel.Dispatcher.RunAsync(CoreDispatcherPriority.Normal, OpenChild);
                     }
                     else { blocked++; Status("Popup cancelled"); }
@@ -176,11 +181,29 @@ namespace CouchBrowse.Probe
         {
             try
             {
+                if (cancelOpening) return;
                 var child = await CreateView(false);
+                // A return command may have arrived while the second runtime was starting.
+                if (cancelOpening || views[Tabs.Stream].CoreWebView2.Source != Home)
+                {
+                    panel.Children.Remove(child);
+                    child.Close();
+                    Show();
+                    return;
+                }
                 int id = tabs.Open(Tabs.Stream, false).Value;
                 views.Add(id, child);
-                child.CoreWebView2.Navigate(Child);
-                Show();
+                try
+                {
+                    child.CoreWebView2.Navigate(Child);
+                    Show();
+                }
+                catch
+                {
+                    tabs.Close(id);
+                    Show();
+                    throw;
+                }
             }
             catch (Exception ex) { Status($"Child failed 0x{ex.HResult:X8}"); }
             finally { opening = false; }
@@ -230,6 +253,7 @@ namespace CouchBrowse.Probe
                 {
                     case Command.Return:
                     case Command.ReturnAll:
+                        cancelOpening = true;
                         var restore = tabs.Return(command == Command.ReturnAll);
                         Show();
                         if (restore != null) views[Tabs.Stream].CoreWebView2.Navigate(restore.AbsoluteUri);
