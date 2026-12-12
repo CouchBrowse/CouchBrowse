@@ -31,8 +31,8 @@ namespace CouchBrowse.Probe
         readonly TextBlock report = new TextBlock { FontSize = 18, TextWrapping = TextWrapping.Wrap };
         Gamepad pad;
         string runtime;
-        int blocked, filtered, downloads;
-        bool opening;
+        int blocked, filtered, downloads, fullscreenChanges, shortcuts;
+        bool opening, active;
 
         public App()
         {
@@ -41,7 +41,7 @@ namespace CouchBrowse.Probe
             Suspending += (s, e) => input.Reset();
         }
 
-        protected override async void OnLaunched(LaunchActivatedEventArgs args)
+        protected override void OnLaunched(LaunchActivatedEventArgs args)
         {
             var window = Window.Current;
             if (window.Content != null) { window.Activate(); return; }
@@ -55,10 +55,27 @@ namespace CouchBrowse.Probe
             window.Activated += (s, e) =>
             {
                 input.Reset();
-                if (e.WindowActivationState == CoreWindowActivationState.Deactivated) timer.Stop();
-                else if (runtime != null) timer.Start();
+                active = e.WindowActivationState != CoreWindowActivationState.Deactivated;
+                if (!active) timer.Stop();
+                else if (views.ContainsKey(Tabs.Stream)) timer.Start();
             };
+            report.Text = "This probe uses Microsoft Edge WebView2, which collects required diagnostic data. " +
+                "Microsoft Defender SmartScreen collects and sends user information to Microsoft. " +
+                "See privacy.microsoft.com/privacystatement and the SmartScreen section in User data and privacy in Microsoft Edge.";
+            var start = new Button { Content = "Start local tests", HorizontalAlignment = HorizontalAlignment.Center };
+            start.Click += (s, e) =>
+            {
+                start.IsEnabled = false;
+                panel.Children.Remove(start);
+                StartProbe();
+            };
+            panel.Children.Add(start);
             window.Activate();
+            start.Focus(FocusState.Programmatic);
+        }
+
+        async void StartProbe()
+        {
             Status("Initializing");
             try
             {
@@ -67,7 +84,7 @@ namespace CouchBrowse.Probe
                 tabs.Protect(new Uri(Home));
                 view.CoreWebView2.Navigate(Home);
                 Show();
-                timer.Start();
+                if (active) timer.Start();
             }
             catch (Exception ex) { Status($"Initialization failed 0x{ex.HResult:X8}"); }
         }
@@ -75,7 +92,7 @@ namespace CouchBrowse.Probe
         void Status(string label)
         {
             report.Text = $"WebView2 {runtime} | {MemoryManager.AppMemoryUsage >> 20}/{MemoryManager.AppMemoryUsageLimit >> 20} MiB | " +
-                $"Tab {tabs.Active} | Blocked {blocked} | Filters {filtered} | Downloads stopped {downloads} | {label}";
+                $"Tab {tabs.Active} | Blocked {blocked} | Filters {filtered} | Downloads stopped {downloads} | Fullscreen events {fullscreenChanges} | Shortcuts {shortcuts} | {label}";
         }
 
         async Task<WebView2> CreateView(bool stream)
@@ -126,7 +143,12 @@ namespace CouchBrowse.Probe
                     }
                     else { blocked++; Status("Popup cancelled"); }
                 };
-                web.ContainsFullScreenElementChanged += (s, e) => LayoutFullscreen();
+                web.ContainsFullScreenElementChanged += (s, e) =>
+                {
+                    fullscreenChanges++;
+                    LayoutFullscreen();
+                    Status("Fullscreen changed");
+                };
                 web.ProcessFailed += (s, e) => Status("Web process failure");
                 web.AddWebResourceRequestedFilter("https://filter.invalid/*", CoreWebView2WebResourceContext.All,
                     CoreWebView2WebResourceRequestSourceKinds.All);
@@ -201,6 +223,9 @@ namespace CouchBrowse.Probe
                 if ((raw & GamepadButtons.LeftShoulder) != 0) down |= Buttons.LB;
                 if ((raw & GamepadButtons.RightShoulder) != 0) down |= Buttons.RB;
                 var command = input.Read(down, clock.ElapsedMilliseconds, tabs.Active);
+                if (command == Command.None) return;
+                shortcuts++;
+                Status(command.ToString());
                 switch (command)
                 {
                     case Command.Return:

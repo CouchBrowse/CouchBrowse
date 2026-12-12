@@ -35,6 +35,7 @@
     <Compile Include="App.xaml.cs"><DependentUpon>App.xaml</DependentUpon></Compile>
     <Compile Include="..\Core\*.cs"><Link>Core\%(Filename)%(Extension)</Link></Compile>
     <AppxManifest Include="Package.appxmanifest" />
+    <None Include="Properties\Default.rd.xml" />
     <Content Include="Assets\*.png" />
     <Content Include="..\..\fixtures\*"><Link>fixtures\%(Filename)%(Extension)</Link></Content>
   </ItemGroup>

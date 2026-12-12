@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" IgnorableNamespaces="uap">
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10" xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest" IgnorableNamespaces="uap mp">
   <Identity Name="CouchBrowse.LocalProbe" Publisher="CN=CouchBrowseLocalProbe" Version="1.0.0.0" />
+  <mp:PhoneIdentity PhoneProductId="a34ec77d-750b-4459-bbb9-442fa1d0c12e" PhonePublisherId="00000000-0000-0000-0000-000000000000" />
   <Properties>
     <DisplayName>CouchBrowse Probe</DisplayName>
     <PublisherDisplayName>WiZ3RD Libre</PublisherDisplayName>
