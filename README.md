@@ -2,7 +2,9 @@
 
 A proposed free, open-source Xbox browser for watching web video with a controller. The first question is whether **Y can get a viewer back to a live player** even when a page opens several windows or changes its own address.
 
-**Phase 0 · NO-GO for product development and release.** This branch contains an experiment with packaged fixtures. It cannot browse arbitrary websites. A public Store release on Xbox One, Series S and Series X remains unverified. Read the [feasibility and decision record](docs/phase-0.md) and [Retail Mode test plan](docs/retail.md).
+**Phase 0.1 · Review checkpoint.** Limited private-candidate development is technically feasible with further authorization. Submission and distribution remain blocked. This probe uses packaged pages only. No Xbox runtime or certification result is available.
+
+Start with the [Phase 0.1 decision](docs/phase-01.md), [Series X checklist](docs/series-x.md), [privacy proposal](docs/privacy-proposal.md), [license review](docs/licensing.md) and [draft support inquiry](docs/support-inquiry.md). The [Phase 0 record](docs/phase-0.md) and [fixture protocol](docs/retail.md) preserve the original findings.
 
 ## Run the checks
 
@@ -21,7 +23,7 @@ These exercise the same C# state machine compiled into the probe and check its m
 ./build.ps1
 ```
 
-The script restores exact direct package versions and verifies a fresh unsigned MSIX under `src/Probe/AppPackages/`. It checks the executable, WebView2 wrapper, manifest, fixture and media payload. Runner images and transitive packages may change. This is a repeatable procedure, without a byte-for-byte reproducibility claim. CI retains no binary. The identity is local. The package is unsuitable for Store submission or retail installation.
+The script restores exact direct package versions and verifies a fresh unsigned MSIX under `src/Probe/AppPackages/`. It checks x64, capabilities, the executable, WebView2 wrapper, manifest, fixture and media payload, and logs framework and binary names. Runner images and transitive packages may change. This is a repeatable procedure, without a byte-for-byte reproducibility claim. CI retains no binary. The identity is local. The package is unsuitable for Store submission or retail installation.
 
 ## Repository map
 
@@ -37,7 +39,7 @@ The HTML alone can be explored with `python3 -m http.server 4671 --bind 127.0.0.
 
 ## Privacy and licensing
 
-No CouchBrowse telemetry, account, ad service, subscription, remote list or backend. WebView2 has [Microsoft-managed diagnostics and SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). Zero telemetry across the stack cannot be promised. See the [licensing review](docs/phase-0.md#licensing-and-privacy) before distributing any build.
+No CouchBrowse telemetry, account, ad service, subscription, remote list or backend. WebView2 has [Microsoft-managed diagnostics and SmartScreen](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy). Zero telemetry across the stack cannot be promised. See the [licensing review](docs/licensing.md) before distributing any build.
 
 CouchBrowse source is under [GNU AGPL v3](LICENSE). Intended publisher **WiZ3RD Libre**. No Store registration, endorsement or certification is implied.
 
