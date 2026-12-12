@@ -424,3 +424,14 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# Local Store materials and signing secrets
+*.p12
+*.pem
+*.key
+*.cer
+*.msix
+*.msixbundle
+*.msixupload
+.env
+.env.*
