@@ -33,3 +33,7 @@ jobs:
           persist-credentials: false
       - run: ./build.ps1
         shell: pwsh
+      - name: Attempt installed UWP smoke and WACK
+        shell: powershell
+        continue-on-error: true
+        run: ./tools/validate-windows.ps1 -RunWack
