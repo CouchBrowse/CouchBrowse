@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>CouchBrowse fixture</title>
+<style>
+body { font: 20px system-ui; background: #112134; color: white; margin: 3%; }
+button, a { display: inline-block; background: #23455b; color: white; font: inherit; border: none; padding: .55em; margin: .25em; }
+:focus { outline: 4px solid #6ee8ba; }
+iframe, video { width: 31%; aspect-ratio: 16/9; border: none; }
+</style>
+<h1>Local playback and navigation</h1>
+<video id="clip" src="pattern.mp4" controls loop muted playsinline></video>
+<iframe title="Same origin" src="player.html" allowfullscreen></iframe>
+<iframe title="Second origin" id="other" allowfullscreen></iframe>
+<p>
+<button id="toggle">Play / pause</button>
+<button id="full">Fullscreen</button>
+<button id="popup">Pop-up</button>
+<button id="burst">Three pop-ups</button>
+<a href="child.html" target="_blank" rel="noopener">Approved child</a>
+<button id="redirect">Blocked redirect</button>
+<button id="lost">Committed detour</button>
+<button id="filter">Request test</button>
+<button id="download">Download test</button>
+</p>
+<output>Ready</output>
+<script>
+const clip = document.querySelector('video');
+const statusLine = document.querySelector('output');
+const second = new URL('player.html', location.href);
+if (location.hostname === 'stream.example') second.hostname = 'frame.example';
+else if (location.hostname === '127.0.0.1') second.hostname = 'localhost';
+document.querySelector('#other').src = second;
+const bind = (id, fn) => document.getElementById(id).onclick = fn;
+bind('toggle', () => clip.paused ? clip.play() : clip.pause());
+bind('full', () => clip.requestFullscreen());
+function pop() { window.open('popup.html', '_blank', 'noopener'); }
+bind('popup', pop);
+bind('burst', () => { for (let i = 0; i < 3; i++) pop(); });
+bind('redirect', () => location.replace('popup.html'));
+bind('lost', () => location.replace('detour.html'));
+bind('filter', async () => {
+  try {
+    const r = await fetch('https://filter.invalid/pixel');
+    statusLine.value = 'Response ' + r.status;
+  } catch { statusLine.value = 'No readable response'; }
+});
+bind('download', () => {
+  const a = document.createElement('a');
+  a.download = 'probe.txt';
+  a.href = URL.createObjectURL(new Blob(['probe'], {type: 'text/plain'}));
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+});
+for (const event of ['play', 'pause', 'error', 'fullscreenchange'])
+  clip.addEventListener(event, () => statusLine.value = event);
+</script>
+</html>
