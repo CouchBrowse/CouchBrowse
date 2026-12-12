@@ -12,6 +12,7 @@ New-Item -ItemType Directory $scratch | Out-Null
 $msix = Join-Path $scratch 'CouchBrowseLocal.msix'
 Copy-Item $probe.FullName $msix
 $certificate = $null
+$package = $null
 $smoke = 'Blocked before launch'
 $wack = 'Not requested'
 try {
@@ -30,12 +31,22 @@ try {
     $package = Get-AppxPackage -Name CouchBrowse.LocalProbe
     if (!$package) { throw 'AppX deployment returned no installed candidate.' }
     Write-Host "Installed $($package.PackageFullName)"
-    try {
-        $smoke = 'Failed during execution'
-        & "$PSScriptRoot\smoke-uwp.ps1" -Aumid "$($package.PackageFamilyName)!App"
-        $smoke = 'Passed'
-    } catch { Write-Warning "UWP smoke: $($_.Exception.Message)" }
+    $smoke = 'Failed during execution'
+    $smokeOut = Join-Path $scratch 'smoke.txt'
+    $smokeErrors = Join-Path $scratch 'smoke-errors.txt'
+    $smokeJob = Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -PassThru -NoNewWindow `
+        -ArgumentList @('-NoProfile', '-File', "`"$PSScriptRoot\smoke-uwp.ps1`"", '-Aumid', "$($package.PackageFamilyName)!App") `
+        -RedirectStandardOutput $smokeOut -RedirectStandardError $smokeErrors
+    if (!$smokeJob.WaitForExit(85000)) {
+        Stop-Process -Id $smokeJob.Id -Force -ErrorAction SilentlyContinue
+        $smoke = 'Timed out'
+    } elseif ($smokeJob.ExitCode -eq 0) { $smoke = 'Passed' }
+    Get-Content -LiteralPath $smokeOut, $smokeErrors -ErrorAction Continue | Write-Host
+} catch {
+    Write-Warning "Local install or UWP launch: $($_.Exception.Message)"
+}
 
+try {
     if ($RunWack) {
         $wack = 'Unavailable'
         $appcert = Join-Path $kit 'App Certification Kit\appcert.exe'
@@ -43,10 +54,13 @@ try {
             $wack = 'Failed or incomplete'
             $report = Join-Path $scratch 'cert.xml'
             & $appcert reset
-            $certJob = Start-Process -FilePath $appcert -ArgumentList @('test', '-packagefullname', $package.PackageFullName, '-reportoutputpath', "`"$report`"") -PassThru
+            if ($package) { $target = @('-packagefullname', $package.PackageFullName) }
+            else { $target = @('-appxpackagepath', "`"$msix`"") }
+            $certJob = Start-Process -FilePath $appcert -ArgumentList (@('test') + $target +
+                @('-reportoutputpath', "`"$report`"")) -PassThru
             if (!$certJob.WaitForExit(420000)) {
-                Stop-Process -Id $certJob.Id
-                Write-Warning 'WACK exceeded seven minutes'
+                Stop-Process -Id $certJob.Id -Force -ErrorAction SilentlyContinue
+                $wack = 'Timed out'
             }
             if (Test-Path $report) {
                 [xml]$xml = Get-Content -LiteralPath $report -Raw
@@ -60,7 +74,7 @@ try {
         }
     }
 } catch {
-    Write-Warning $_.Exception.Message
+    Write-Warning "Windows App Certification Kit: $($_.Exception.Message)"
 } finally {
     $localPackage = Get-AppxPackage -Name CouchBrowse.LocalProbe
     if ($localPackage) { Remove-AppxPackage -Package $localPackage.PackageFullName -ErrorAction Continue }
